@@ -216,11 +216,11 @@ if ("IntersectionObserver" in window) {
   }
 }
 
-// Check the contact form fields. This demo form does not send an email.
+// Send contact form messages to the Supabase Edge Function.
 var contactForm = document.getElementById("contactForm");
 
 if (contactForm) {
-  contactForm.addEventListener("submit", function (event) {
+  contactForm.addEventListener("submit", async function (event) {
     event.preventDefault();
 
     var name = document.getElementById("contactName");
@@ -228,10 +228,10 @@ if (contactForm) {
     var subject = document.getElementById("contactSubject");
     var message = document.getElementById("contactMessage");
     var feedback = document.getElementById("formFeedback");
+    var submitButton = contactForm.querySelector('button[type="submit"]');
     var fields = [name, email, subject, message];
     var valid = true;
 
-    // Make sure that no field is empty.
     for (var t = 0; t < fields.length; t++) {
       if (fields[t].value.trim() === "") {
         fields[t].setAttribute("aria-invalid", "true");
@@ -241,20 +241,55 @@ if (contactForm) {
       }
     }
 
-    // Check that the email address has a basic valid format.
-    var emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
+    var emailPattern = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
     if (!emailPattern.test(email.value.trim())) {
       email.setAttribute("aria-invalid", "true");
       valid = false;
     }
 
-    // Display the result below the form.
-    if (feedback) {
-      if (valid) {
-        feedback.textContent = "Your details are valid. This demo form does not send messages. Please use the email link below.";
-      } else {
-        feedback.textContent = "Please complete all fields and enter a valid email address.";
+    if (!valid) {
+      if (feedback) feedback.textContent = "Please complete all fields and enter a valid email address.";
+      return;
+    }
+
+    if (submitButton) {
+      submitButton.disabled = true;
+      submitButton.textContent = "Sending...";
+    }
+    if (feedback) feedback.textContent = "Sending your message...";
+
+    try {
+      var response = await fetch("https://ccmtvrzlqyqbhxcjehgx.supabase.co/functions/v1/send-contact-email", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNjbXR2cnpscXlxYmh4Y2plaGd4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg0NTEyOTksImV4cCI6MjExNDAyNzI5OX0.LPqjYaxkxUiBeNuw1WiwEY6PMetw6EotK8pBl1uW3Es",
+          "Authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNjbXR2cnpscXlxYmh4Y2plaGd4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg0NTEyOTksImV4cCI6MjExNDAyNzI5OX0.LPqjYaxkxUiBeNuw1WiwEY6PMetw6EotK8pBl1uW3Es"
+        },
+        body: JSON.stringify({
+          name: name.value.trim(),
+          email: email.value.trim(),
+          subject: subject.value.trim(),
+          message: message.value.trim()
+        })
+      });
+
+      var result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to send message.");
+
+      if (feedback) {
+        feedback.textContent = result.emailSent === false
+          ? "Your message was saved. Email notification setup is still pending."
+          : "Thank you! Your message has been sent successfully.";
+      }
+      contactForm.reset();
+    } catch (error) {
+      if (feedback) feedback.textContent = "Sorry, your message could not be sent. Please try again or email me directly.";
+      console.error("Contact form error:", error);
+    } finally {
+      if (submitButton) {
+        submitButton.disabled = false;
+        submitButton.innerHTML = 'Send Message <span>↗</span>';
       }
     }
   });
