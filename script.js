@@ -241,7 +241,7 @@ if (contactForm) {
       }
     }
 
-    var emailPattern = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
+    var emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailPattern.test(email.value.trim())) {
       email.setAttribute("aria-invalid", "true");
       valid = false;
